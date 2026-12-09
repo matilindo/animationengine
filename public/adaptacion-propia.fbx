@@ -1,0 +1,54 @@
+; FBX 7.4.0 project file - authored test fixture
+FBXHeaderExtension:  {
+	FBXHeaderVersion: 1003
+	FBXVersion: 7400
+}
+Objects:  {
+	Model: 1, "Model::SourceRoot", "LimbNode" {
+		Version: 232
+		Properties70:  {
+			P: "Lcl Translation", "Lcl Translation", "", "A",0,0,0
+			P: "Lcl Rotation", "Lcl Rotation", "", "A",0,0,0
+			P: "Lcl Scaling", "Lcl Scaling", "", "A",1,1,1
+		}
+	}
+	AnimationStack: 10, "AnimStack::Giro de esqueleto origen", "" {
+	}
+	AnimationLayer: 11, "AnimLayer::BaseLayer", "" {
+	}
+	AnimationCurveNode: 12, "AnimCurveNode::R", "" {
+	}
+	AnimationCurve: 13, "AnimCurve::Y", "" {
+		KeyTime: *3 {
+			a: 0,46186158000,92372316000
+		}
+		KeyValueFloat: *3 {
+			a: 0,30,60
+		}
+	}
+	AnimationCurve: 14, "AnimCurve::X", "" {
+		KeyTime: *3 {
+			a: 0,46186158000,92372316000
+		}
+		KeyValueFloat: *3 {
+			a: 0,0,0
+		}
+	}
+	AnimationCurve: 15, "AnimCurve::Z", "" {
+		KeyTime: *3 {
+			a: 0,46186158000,92372316000
+		}
+		KeyValueFloat: *3 {
+			a: 0,0,0
+		}
+	}
+}
+Connections:  {
+	C: "OO",1,0
+	C: "OO",11,10
+	C: "OO",12,11
+	C: "OP",12,1,"Lcl Rotation"
+	C: "OP",13,12,"d|Y"
+	C: "OP",14,12,"d|X"
+	C: "OP",15,12,"d|Z"
+}

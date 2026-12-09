@@ -1,0 +1,4 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {PerspectiveCamera,Vector3} from 'three';import {nearestProjected} from './viewport-pick.js';
+const camera=new PerspectiveCamera(60,1,.1,100);camera.position.set(0,0,5);camera.lookAt(0,0,0);camera.updateMatrixWorld();
+test('Selecciona punto cercano y excluye fuera de encuadre o detrás',()=>{const center={id:'center',position:new Vector3()},behind={id:'behind',position:new Vector3(0,0,10)};assert.equal(nearestProjected([behind,center],camera,500,500,250,250),center);assert.equal(nearestProjected([behind],camera,500,500,250,250),null);assert.equal(nearestProjected([center],camera,500,500,100,100),null)});
+test('Superposición exacta prioriza punto más próximo a cámara',()=>{const far={id:'far',position:new Vector3(0,0,-2)},near={id:'near',position:new Vector3(0,0,1)};assert.equal(nearestProjected([far,near],camera,500,500,250,250),near)});

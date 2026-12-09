@@ -1,0 +1,6 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {adjustLayerTiming as adjust} from './timeline-edit.js';
+test('Mover conserva duración y limita extremos',()=>{assert.deepEqual(adjust({start:.5,length:1},.5,'move',3),{start:1,length:1});assert.equal(adjust({start:.5,length:1},-10,'move',3).start,0);assert.equal(adjust({start:.5,length:1},10,'move',3).start,2)});
+test('Recortar inicio mantiene el final y evita invertir intervalo',()=>{const c=adjust({start:.5,length:1},.25,'start',3);assert.equal(c.start,.75);assert.equal(c.length,.75);const tiny=adjust(c,10,'start',3);assert.ok(Math.abs(tiny.length-1/30)<1e-8)});
+test('Ajustar final respeta clip base y mínimo de un fotograma',()=>{assert.equal(adjust({start:.5,length:1},10,'end',3).length,2.5);assert.ok(Math.abs(adjust({start:.5,length:1},-10,'end',3).length-1/30)<1e-8)});
+test('Capas antiguas y fuera del rango se pueden recuperar',()=>{assert.deepEqual(adjust({},1,'move',2),{start:0,length:2});const c=adjust({start:10,length:1,fadeIn:.2},0,'move',2);assert.deepEqual(c,{start:1,length:1,fadeIn:.2});const short=adjust({},-10,'end',.01);assert.equal(short.length,.01)});
+test('Rechaza entradas no finitas y modos desconocidos',()=>{assert.throws(()=>adjust({},NaN,'move',2));assert.throws(()=>adjust({},1,'oops',2));assert.throws(()=>adjust({},1,'move',0))});

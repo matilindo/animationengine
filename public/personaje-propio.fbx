@@ -1,0 +1,86 @@
+; FBX 7.4.0 project file - authored test fixture
+FBXHeaderExtension:  {
+	FBXHeaderVersion: 1003
+	FBXVersion: 7400
+}
+Objects:  {
+	Model: 100, "Model::TestMesh", "Mesh" {
+		Version: 232
+	}
+	Geometry: 101, "Geometry::Triangle", "Mesh" {
+		Vertices: *9 {
+			a: 0,0,0,1,0,0,0,1,0
+		}
+		PolygonVertexIndex: *3 {
+			a: 0,1,-3
+		}
+	}
+	Deformer: 102, "Deformer::Skin", "Skin" {
+		Version: 101
+	}
+	Deformer: 103, "SubDeformer::RootCluster", "Cluster" {
+		Version: 100
+		Indexes: *3 {
+			a: 0,1,2
+		}
+		Weights: *3 {
+			a: 1,1,1
+		}
+		TransformLink: *16 {
+			a: 1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1
+		}
+	}
+
+	Model: 1, "Model::SourceRoot", "LimbNode" {
+		Version: 232
+		Properties70:  {
+			P: "Lcl Translation", "Lcl Translation", "", "A",0,0,0
+			P: "Lcl Rotation", "Lcl Rotation", "", "A",0,0,0
+			P: "Lcl Scaling", "Lcl Scaling", "", "A",1,1,1
+		}
+	}
+	AnimationStack: 10, "AnimStack::Giro de esqueleto origen", "" {
+	}
+	AnimationLayer: 11, "AnimLayer::BaseLayer", "" {
+	}
+	AnimationCurveNode: 12, "AnimCurveNode::R", "" {
+	}
+	AnimationCurve: 13, "AnimCurve::Y", "" {
+		KeyTime: *3 {
+			a: 0,46186158000,92372316000
+		}
+		KeyValueFloat: *3 {
+			a: 0,30,60
+		}
+	}
+	AnimationCurve: 14, "AnimCurve::X", "" {
+		KeyTime: *3 {
+			a: 0,46186158000,92372316000
+		}
+		KeyValueFloat: *3 {
+			a: 0,0,0
+		}
+	}
+	AnimationCurve: 15, "AnimCurve::Z", "" {
+		KeyTime: *3 {
+			a: 0,46186158000,92372316000
+		}
+		KeyValueFloat: *3 {
+			a: 0,0,0
+		}
+	}
+}
+Connections:  {
+	C: "OO",100,0
+	C: "OO",101,100
+	C: "OO",102,101
+	C: "OO",103,102
+	C: "OO",1,103
+	C: "OO",1,0
+	C: "OO",11,10
+	C: "OO",12,11
+	C: "OP",12,1,"Lcl Rotation"
+	C: "OP",13,12,"d|Y"
+	C: "OP",14,12,"d|X"
+	C: "OP",15,12,"d|Z"
+}

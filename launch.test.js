@@ -1,0 +1,5 @@
+import test from 'node:test';import assert from 'node:assert/strict';import http from 'node:http';import {once} from 'node:events';import {probe,ensureServer} from './launch.mjs';
+async function server(body){const s=http.createServer((req,res)=>{res.writeHead(200);res.end(body)});s.listen(0,'127.0.0.1');await once(s,'listening');return {s,port:s.address().port}}
+test('Arranque reutiliza el editor disponible y no lanza otro proceso',async()=>{const {s,port}=await server('<title>AnimationEngine</title>');try{assert.equal(await probe(port),'ready');assert.deepEqual(await ensureServer({port}),{reused:true,port})}finally{s.close()}});
+test('Arranque rechaza otro servicio sin detenerlo ni abrir procesos',async()=>{const {s,port}=await server('Otra aplicación');try{await assert.rejects(ensureServer({port}),/ocupado/);assert.equal(await probe(port),'occupied')}finally{s.close()}});
+test('Arranque informa dependencias ausentes cuando el puerto está libre',async()=>{const {s,port}=await server('temp');await new Promise(resolve=>s.close(resolve));assert.equal(await probe(port),'off');await assert.rejects(ensureServer({port,cwd:'missing-launcher-fixture'}),/Falta/)});

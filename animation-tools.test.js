@@ -1,0 +1,33 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { AnimationClip, Bone, Group, VectorKeyframeTrack, QuaternionKeyframeTrack } from 'three';
+import { uniqueClipName, sceneBindings, composeClips, validateClip, readExtraClips, portableClip, defaultComposition } from './animation-tools.js';
+const root=new Group();const pelvis=new Bone();pelvis.name='pelvis';const spine=new Bone();spine.name='spine_01';const head=new Bone();head.name='Head';root.add(pelvis);pelvis.add(spine);spine.add(head);const bindings=sceneBindings(root);
+const pos=(name,x)=>new VectorKeyframeTrack(name+'.position',[0,1],[0,0,0,x,0,0]);
+const base=new AnimationClip('base',2,[pos('pelvis',2),pos('Head',1)]);
+const layer=new AnimationClip('layer',1,[pos('pelvis',20),pos('Head',10)]);
+const config={...defaultComposition(),enabled:true,mode:'hold'};
+const track=(clip,name)=>clip.tracks.find(t=>t.name===name+'.position');
+test('Región superior mantiene pelvis de base y cambia cabeza',()=>{const c=composeClips(base,layer,config,bindings);assert.equal(c.duration,2);assert.equal(track(c,'pelvis').values.at(-3),2);assert.equal(track(c,'Head').values.at(-3),10)});
+test('Peso cero conserva base y medio interpola',()=>{const zero=composeClips(base,layer,{...config,weight:0},bindings);assert.equal(track(zero,'Head').values.at(-3),1);const half=composeClips(base,layer,{...config,weight:.5},bindings);assert.equal(track(half,'Head').values.at(-3),5.5)});
+test('Loop repite y Hold sostiene al finalizar capa',()=>{const hold=composeClips(base,layer,config,bindings);const loop=composeClips(base,layer,{...config,mode:'loop'},bindings);assert.equal(track(hold,'Head').values[45*3],10);assert.equal(track(loop,'Head').values[45*3],5)});
+test('Pista ausente en base mezcla desde reposo',()=>{const b=new AnimationClip('base',2,[pos('pelvis',2)]);const c=composeClips(b,layer,{...config,weight:.5},bindings);assert.equal(track(c,'Head').values.at(-3),5)});
+test('Quaternion se mezcla y normaliza',()=>{const b=new AnimationClip('a',1,[new QuaternionKeyframeTrack('Head.quaternion',[0,1],[0,0,0,1,0,0,0,1])]);const l=new AnimationClip('b',1,[new QuaternionKeyframeTrack('Head.quaternion',[0,1],[0,1,0,0,0,1,0,0])]);const c=composeClips(b,l,{...config,weight:.5},bindings);assert.ok(Math.abs(c.tracks[0].values[1]-Math.SQRT1_2)<1e-6)});
+test('Rechaza pistas sin destino o nodos ambiguos',()=>{assert.throws(()=>validateClip(new AnimationClip('bad',1,[pos('missing',1)]),bindings),/ausente/);const node=new Bone();node.name='Head';root.add(node);assert.throws(()=>validateClip(layer,sceneBindings(root)),/ambiguo/);root.remove(node)});
+test('Clips importados serializados conservan muestras y nombres',()=>{const c=portableClip(layer,bindings);const restored=readExtraClips([AnimationClip.toJSON(c)],bindings)[0];assert.deepEqual(restored.tracks[0].values,layer.tracks[0].values);assert.equal(restored.name,layer.name)});
+test('Rechaza valores corruptos en proyecto importado',()=>{const c=AnimationClip.toJSON(layer);c.tracks[0].values[0]=null;assert.throws(()=>readExtraClips([c],bindings),/dañada/)})
+
+import {composeStack,validateComposition} from './animation-tools.js';
+const valueAt=(c,time)=>track(c,'Head').createInterpolant().evaluate(time)[0];
+test('Inicio desplazado y salida devuelven la pose base',()=>{const c=composeClips(base,layer,{...config,start:.5,length:1,fadeIn:.25,fadeOut:.25},bindings);assert.ok(Math.abs(valueAt(c,.25)-.25)<1e-6);assert.ok(Math.abs(valueAt(c,.5)-.5)<1e-6);assert.ok(Math.abs(valueAt(c,1)-5)<1e-6);assert.ok(Math.abs(valueAt(c,1.5)-1)<1e-6);assert.ok(Math.abs(valueAt(c,1.75)-1)<1e-6)});
+test('Las capas posteriores tienen prioridad sin cambiar la duración',()=>{const c=composeStack(base,[layer,base],{...config,layer:0,layers:[{...config,layer:1,weight:.5}]},bindings);assert.equal(c.duration,2);assert.equal(valueAt(c,2),5.5);assert.equal(track(c,'pelvis').values.at(-3),2)});
+test('Transiciones superpuestas mantienen pesos acotados',()=>{const c=composeClips(base,layer,{...config,start:0,length:2,fadeIn:2,fadeOut:2},bindings);assert.equal(valueAt(c,0),0);assert.equal(valueAt(c,1),5.5);assert.equal(valueAt(c,2),1)});
+test('Valida tiempos, cantidad de capas y referencias antes de componer',()=>{assert.throws(()=>validateComposition({...config,start:-1},2),/Tiempos/);assert.throws(()=>validateComposition({...config,length:0},2),/positiva/);assert.throws(()=>validateComposition({...config,layers:Array(8).fill(config)},2),/ocho/);assert.throws(()=>validateComposition({...config,layers:[{...config,layer:9}]},2),/inválida/)});
+test('Configuración antigua produce la misma composición en pila',()=>{const legacy=composeClips(base,layer,config,bindings),current=composeStack(base,[layer],config,bindings);assert.deepEqual(current.tracks.map(t=>Array.from(t.values)),legacy.tracks.map(t=>Array.from(t.values)))});
+
+test('Nombres de clips evitan colisiones sin distinguir mayúsculas',()=>{assert.equal(uniqueClipName(' Paso ',['paso','Paso (2)']),'Paso (3)');assert.equal(uniqueClipName('Salto',[]),'Salto');for(const value of ['', '   ',null,'a'.repeat(121)])assert.throws(()=>uniqueClipName(value,[]))});
+test('Nombre añadido se conserva al serializar y recuperar pistas',()=>{const renamed=layer.clone();renamed.name=uniqueClipName('Tramo de prueba',[]);const [restored]=readExtraClips([AnimationClip.toJSON(renamed)],bindings);assert.equal(restored.name,'Tramo de prueba');assert.deepEqual(restored.tracks[0].values,layer.tracks[0].values)});
+
+test('Sufijo de duplicado respeta el límite del campo de nombre',()=>{const name='a'.repeat(120),result=uniqueClipName(name,[name]);assert.equal(result.length,120);assert.ok(result.endsWith(' (2)'));assert.equal(uniqueClipName(result,[]),result)});
+
+test('Capas Mixamo separan torso y cabeza de pelvis y piernas',()=>{const root=new Group(),names=['mixamorigHips','mixamorigSpine','mixamorigHead','mixamorigLeftUpLeg','mixamorigLeftArm'],nodes=names.map(name=>{const b=new Bone();b.name=name;return b});root.add(nodes[0]);nodes[0].add(nodes[1],nodes[3]);nodes[1].add(nodes[2],nodes[4]);const bindings=sceneBindings(root),base=new AnimationClip('base',1,names.map(n=>pos(n,1))),layer=new AnimationClip('layer',1,names.map(n=>pos(n,10)));const upper=composeClips(base,layer,{...config,region:'upper'},bindings);for(const name of [names[0],names[3]])assert.equal(track(upper,name).values.at(-3),1);for(const name of [names[1],names[2],names[4]])assert.equal(track(upper,name).values.at(-3),10);const head=composeClips(base,layer,{...config,region:'head'},bindings);assert.equal(track(head,names[2]).values.at(-3),10);assert.equal(track(head,names[4]).values.at(-3),1)});

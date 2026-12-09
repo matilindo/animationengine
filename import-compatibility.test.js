@@ -1,0 +1,10 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {Bone,Group,AnimationClip,QuaternionKeyframeTrack} from 'three';
+import {sceneBindings} from './animation-tools.js';
+import {directImportIssues} from './import-compatibility.js';
+const rig=()=>{const root=new Group(),hips=new Bone(),leg=new Bone();hips.name='Hips';leg.name='Leg';hips.position.y=100;leg.position.y=-40;root.add(hips);hips.add(leg);return sceneBindings(root)};
+const clips=[new AnimationClip('test',1,[new QuaternionKeyframeTrack('Leg.quaternion',[0,1],[0,0,0,1,0,0,0,1])])];
+test('identical rest accepts even while target is animated',()=>{const a=rig(),b=rig();b.nodes.get('Leg').position.y=12;assert.deepEqual(directImportIssues(clips,a,b),[])});
+test('centimeters versus meters requires adaptation',()=>{const a=rig(),b=rig();a.rest.set('Leg.position',[0,-.4,0]);assert.match(directImportIssues(clips,a,b).join(),/tamaño/)});
+test('different rest orientation requires adaptation; quaternion sign does not',()=>{const a=rig(),b=rig();a.rest.set('Leg.quaternion',[0,0,0,-1]);assert.deepEqual(directImportIssues(clips,a,b),[]);a.rest.set('Leg.quaternion',[1,0,0,0]);assert.match(directImportIssues(clips,a,b).join(),/orientación/)});

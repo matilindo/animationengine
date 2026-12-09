@@ -1,0 +1,7 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {filterBoneNames,boneHierarchy} from './bone-filter.js';
+const names=['Head','hand_l','ik_hand_l','socket_offhand','middle_04_leaf_l','root','pelvis'];
+test('Buscar ignora mayúsculas y espacios sin mutar lista',()=>{assert.deepEqual(filterBoneNames(names,' HAND '),['hand_l','ik_hand_l','socket_offhand']);assert.equal(names.length,7)});
+test('Auxiliares filtrados por nombre conservan raíz y articulaciones',()=>{assert.deepEqual(filterBoneNames(names,'',true),['Head','hand_l','root','pelvis']);assert.deepEqual(filterBoneNames(names,'missing',true),[]);assert.deepEqual(filterBoneNames(names,'',false),names)});
+
+test('Jerarquía conserva orden de escena y salta intermediarios',()=>{const root={isBone:true,name:'root'},group={parent:root},hand={isBone:true,name:'hand',parent:group},tip={isBone:true,name:'tip',parent:hand};const map=new Map([['root',root],['group',group],['hand',hand],['tip',tip]]);assert.deepEqual(boneHierarchy(map),[{name:'root',parent:null,depth:0},{name:'hand',parent:'root',depth:1},{name:'tip',parent:'hand',depth:2}])});
+test('Jerarquía excluye nombres ambiguos y termina ante ciclos',()=>{const a={isBone:true,name:'a'},b={isBone:true,name:'b',parent:a};a.parent=b;const rows=boneHierarchy(new Map([['a',a],['b',null]]));assert.deepEqual(rows,[{name:'a',parent:null,depth:1}]);assert.deepEqual(boneHierarchy(new Map()),[])});
