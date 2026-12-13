@@ -10,6 +10,10 @@ dist/
 *.mp4
 *.mov
 *.zip
+__pycache__/
+AnimationEngine_Face*.csv
+importar_toma_animationengine*.py
+toma-facial*.json
 # Publish only the four authored/test fixtures, never captured user motions.
 /public/*
 !/public/modelo-propio.glb

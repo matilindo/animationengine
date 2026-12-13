@@ -7,9 +7,11 @@
     "dev": "vite --host 127.0.0.1",
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1",
-    "test": "node --test project.test.js clip-edit.test.js animation-tools.test.js timeline-edit.test.js pose.test.js pose-keys.test.js ik.test.js ik-edit.test.js time-drag.test.js viewport-pick.test.js bone-filter.test.js key-time.test.js sequence.test.js montage.test.js fbx-animation.test.js retarget.test.js retarget-presets.test.js foot-detect.test.js rigging.test.js rig-weights.test.js retarget-scale.test.js launch.test.js fbx-character.test.js skeleton-profiles.test.js fbx-textures.test.js arm-dynamics.test.js ragdoll.test.js physics-effects.test.js import-compatibility.test.js rgb-library.test.js arm-clearance.test.js pose-gizmo.test.js"
+    "test": "node --test project.test.js clip-edit.test.js animation-tools.test.js timeline-edit.test.js pose.test.js pose-keys.test.js ik.test.js ik-edit.test.js time-drag.test.js viewport-pick.test.js bone-filter.test.js key-time.test.js sequence.test.js montage.test.js fbx-animation.test.js retarget.test.js retarget-presets.test.js foot-detect.test.js rigging.test.js rig-weights.test.js retarget-scale.test.js launch.test.js fbx-character.test.js skeleton-profiles.test.js fbx-textures.test.js arm-dynamics.test.js ragdoll.test.js physics-effects.test.js import-compatibility.test.js rgb-library.test.js arm-clearance.test.js pose-gizmo.test.js face-motion.test.js face-unreal.test.js",
+    "setup-face": "node setup-face.mjs"
   },
   "dependencies": {
+    "@mediapipe/tasks-vision": "1.3.0",
     "cannon-es": "0.20.0",
     "three": "0.180.0",
     "vite": "7.3.7"

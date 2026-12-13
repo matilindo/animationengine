@@ -1,3 +1,5 @@
+import {setupFaceUI} from './face-ui.js';
+import {validateFaceTake,faceAnimation,separateFacialAnimation} from './face-motion.js';
 import {createPoseGizmo,draggedPoseAngles} from './pose-gizmo.js';
 let poseGizmo=null;
 import {validateRGBLibrary} from './rgb-library.js';
@@ -68,6 +70,17 @@ let resetPairedContacts=()=>{};
 let contactSuggestions=[],adaptPreview=null,previewToken=0;
 let model,mixer,action,helper,clips=[],duration=0,t=0,playing=false,request=0,sourceBuffer=null,sourceName="",edits={},undoStack=[],redoStack=[],extraClips=[],bindings=null,composition=defaultComposition();
 
+const facial=setupFaceUI({getModel:()=>model,getTime:()=>t,async loadRealistic(){
+ const response=await fetch('./face-model/facecap-local.glb');
+ if(!response.ok)throw Error('El rostro Face Cap no está instalado en esta copia local.');
+ const buffer=await response.arrayBuffer();
+ if(buffer.byteLength<20||new DataView(buffer).getUint32(0,true)!==0x46546c67)throw Error('El rostro Face Cap no está instalado en esta copia local.');
+ if(!await load(buffer,'Face Cap · rostro humano'))throw Error('No se pudo cargar el rostro Face Cap.');
+ grid.visible=false;$('grid').checked=false;
+ const box=new THREE.Box3().setFromObject(model),center=box.getCenter(new THREE.Vector3()),size=box.getSize(new THREE.Vector3());
+ controls.target.copy(center);camera.position.copy(center).add(new THREE.Vector3(0,0,Math.max(size.y,size.x/camera.aspect)/(2*Math.tan(THREE.MathUtils.degToRad(camera.fov)/2))*1.3));controls.update();openWorkflowPanel('face');
+ },async loadDemo(){const {makeFaceDemo}=await import('./face-demo.js');const {root,clip}=makeFaceDemo();try{const buffer=await new GLTFExporter().parseAsync(root,{binary:true,animations:[clip]});if(await load(buffer,'Rostro humano · prueba facial')){controls.target.set(0,1.5,0);camera.position.set(0,1.5,2.5);controls.update();openWorkflowPanel('face');}}finally{release(root)}}});
+
 const ikGizmo=createIKGizmo({camera,canvas:renderer.domElement,scene,orbit:controls,
   onStart(){playing=false;playUI();status('Moviendo objetivo · soltar para aplicar · Esc cancela.')},
   onPreview(target){const prefix=composition.ik?.[$('ik-limb').value]?.keys?.length?'ik-key-target-':'ik-target-';['x','y','z'].forEach((axis,i)=>$(prefix+axis).value=target[i].toFixed(6))},
@@ -108,7 +121,7 @@ async function parseGLB(buffer){
 
   const manager=new THREE.LoadingManager();manager.setURLModifier(url=>{if(!url.startsWith('blob:')&&!url.startsWith('data:'))throw Error('Recurso externo no permitido');return url});
 
-  return new GLTFLoader(manager).parseAsync(buffer,'');
+  return separateFacialAnimation(await new GLTFLoader(manager).parseAsync(buffer,''));
 
 }
 
@@ -142,6 +155,7 @@ async function load(buffer,name,savedState=null){
 
     if(ticket!==request){release(candidate);return false}
 
+    validateFaceTake(savedState?.faceTake);
     const nextBindings=sceneBindings(candidate),nextExtra=readExtraClips(savedState?.extraClips,nextBindings);
 
     const nextClips=[...gltf.animations,...nextExtra],nextEdits=structuredClone(savedState?.edits||{}),nextComposition=structuredClone(savedState?.composition||defaultComposition());
@@ -169,7 +183,7 @@ async function load(buffer,name,savedState=null){
     const compatibility=skeletonCompatibility(bindings);$('skeleton-report').textContent=compatibility.recognized+' funciones reconocidas · '+compatibility.chains.length+'/4 extremidades IK. Regiones: cabeza '+compatibility.regions.head+', superior '+compatibility.regions.upper+', inferior '+compatibility.regions.lower+', sin clasificar '+compatibility.regions.other+'.'+(compatibility.ambiguous.length?' Funciones ambiguas: '+compatibility.ambiguous.join(', ')+'.':'')+(compatibility.unclassified.length?' Revisar: '+compatibility.unclassified.slice(0,12).join(', ')+(compatibility.unclassified.length>12?'…':''):'')+' La clasificación de auxiliares se hereda del ancestro reconocido más cercano.';
     $('name').textContent=name;$('stats').textContent=`${meshes} mallas · ${bones} huesos · ${clips.length} animaciones`;
 
-    refreshClips(index);choose();fit();if(savedState)restoreState(savedState);
+    facial.setModel(savedState?savedState.faceTake:gltf.faceTake);refreshClips(index);choose();fit();if(savedState)restoreState(savedState);
 
     for(const id of ['save-project','save-local','export','library-save'])$(id).disabled=false;
 
@@ -189,9 +203,9 @@ window.addEventListener('keydown',e=>{if(e.code==='Space'&&!['INPUT','SELECT','B
 
 new ResizeObserver(()=>{const w=viewport.clientWidth,h=viewport.clientHeight;renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix()}).observe(viewport);
 
-let previous=performance.now();renderer.setAnimationLoop(now=>{const dt=Math.min((now-previous)/1000,.1);previous=now;if(playing&&duration>0){t+=dt*Number($('speed').value);if(t>=duration){if($('loop').checked)t%=duration;else{t=duration;playing=false;playUI()}}evaluate();timeline()}syncPoseGizmo();controls.update();viewportPicker.update();renderer.render(scene,camera);if(adaptPreview)$('retarget-preview-time').textContent=adaptPreview.viewer.update(dt).toFixed(2)+' / '+adaptPreview.clip.duration.toFixed(2)+' s';});
+let previous=performance.now();renderer.setAnimationLoop(now=>{const dt=Math.min((now-previous)/1000,.1);previous=now;if(playing&&duration>0){t+=dt*Number($('speed').value);if(t>=duration){if($('loop').checked)t%=duration;else{t=duration;playing=false;playUI()}}evaluate();timeline()}syncPoseGizmo();facial.update(now);controls.update();viewportPicker.update();renderer.render(scene,camera);if(adaptPreview)$('retarget-preview-time').textContent=adaptPreview.viewer.update(dt).toFixed(2)+' / '+adaptPreview.clip.duration.toFixed(2)+' s';});
 
-function projectState(){return {extraClips:extraClips.map(c=>THREE.AnimationClip.toJSON(c)),composition:structuredClone(composition),edits:structuredClone(edits),title:$('project-title').value,clip:Number($('clips').value)||0,time:t,speed:Number($('speed').value),loop:$('loop').checked,bones:$('bones').checked,wire:$('wire').checked,grid:$('grid').checked,camera:camera.position.toArray(),target:controls.target.toArray()}}
+function projectState(){return {faceTake:facial.snapshot(),extraClips:extraClips.map(c=>THREE.AnimationClip.toJSON(c)),composition:structuredClone(composition),edits:structuredClone(edits),title:$('project-title').value,clip:Number($('clips').value)||0,time:t,speed:Number($('speed').value),loop:$('loop').checked,bones:$('bones').checked,wire:$('wire').checked,grid:$('grid').checked,camera:camera.position.toArray(),target:controls.target.toArray()}}
 
 function restoreState(s){$('project-title').value=s.title||'Mi proyecto';$('clips').value=String(Math.min(s.clip,Math.max(clips.length-1,0)));choose();playing=false;t=Math.min(s.time,duration);$('speed').value=String(s.speed);for(const key of ['loop','bones','wire','grid'])$(key).checked=s[key];helper.visible=s.bones;grid.visible=s.grid;$('wire').onchange({target:$('wire')});camera.position.fromArray(s.camera);controls.target.fromArray(s.target);controls.update();evaluate();timeline();playUI()}
 
@@ -210,7 +224,7 @@ $('save-local').onclick=async()=>{try{const project=currentProject();await local
 
 $('restore-local').onclick=async()=>{try{const project=await localProject('read');if(!project)throw Error('Todavía no hay un proyecto guardado aquí.');await openProject(project)}catch(e){status(e.message,true)}};
 
-$('export').onclick=async()=>{if(!sourceBuffer)return;const buffer=sourceBuffer.slice(0),index=Number($('clips').value)||0,mode=$('export-mode').value,exportEdits=structuredClone(edits),exportComposition=structuredClone(composition),exportExtras=extraClips.map(c=>c.clone());const button=$('export');button.disabled=true;let root;try{status('Preparando GLB…');const gltf=await parseGLB(buffer);root=gltf.scene;const list=[...gltf.animations,...exportExtras];const animations=mode==='all'?list.map((c,i)=>montageClip(i,list,exportEdits,exportComposition.montage,sceneBindings(root))):mode==='rest'?[]:list[index]?[evaluatedClip(index,list,exportEdits,exportComposition,sceneBindings(root))]:[];const result=await new GLTFExporter().parseAsync(root,{binary:true,animations,onlyVisible:false});download(result,'animationengine.glb','model/gltf-binary');status('GLB exportado · '+animations.length+' animaciones.')}catch(e){status('No se pudo exportar: '+e.message,true)}finally{if(root)release(root);button.disabled=false}};
+$('export').onclick=async()=>{if(!sourceBuffer)return;const buffer=sourceBuffer.slice(0),index=Number($('clips').value)||0,mode=$('export-mode').value,exportEdits=structuredClone(edits),exportComposition=structuredClone(composition),exportExtras=extraClips.map(c=>c.clone()),exportFace=facial.snapshot();const button=$('export');button.disabled=true;let root;try{status('Preparando GLB…');const gltf=await parseGLB(buffer);root=gltf.scene;const list=[...gltf.animations,...exportExtras];const animations=mode==='all'?list.map((c,i)=>montageClip(i,list,exportEdits,exportComposition.montage,sceneBindings(root))):mode==='rest'?[]:list[index]?[evaluatedClip(index,list,exportEdits,exportComposition,sceneBindings(root))]:[];const facialClip=mode==='rest'?null:faceAnimation(root,exportFace);if(facialClip){if(mode==='all'||!animations.length)animations.push(facialClip);else{const body=animations[0];animations[0]=new THREE.AnimationClip(body.name,Math.max(body.duration,facialClip.duration),[...body.tracks,...facialClip.tracks]);}}const result=await new GLTFExporter().parseAsync(root,{binary:true,animations,onlyVisible:false});download(result,'animationengine.glb','model/gltf-binary');status('GLB exportado · '+animations.length+' animaciones.')}catch(e){status('No se pudo exportar: '+e.message,true)}finally{if(root)release(root);button.disabled=false}};
 
 function editUI(){retargetPresetUI();clipNameUI();montageUI();sequenceUI();const clip=clips[Number($('clips').value)];const e=edits[$('clips').value]||{start:0,end:clip?.duration||0,speed:1,reverse:false};$('trim-start').value=e.start;$('trim-end').value=e.end;$('edit-speed').value=e.speed;$('edit-reverse').checked=e.reverse;$('edit-in-place').replaceChildren(new Option('Conservar recorrido',''),...(clip?.tracks||[]).filter(track=>track.name.endsWith('.position')&&track.ValueTypeName==='vector'&&track.getValueSize()===3).map(track=>new Option(track.name,track.name)));$('edit-in-place').value=e.inPlace||'';$('edit-travel-mode').value=e.travelMode||'inPlace';for(const id of ['apply-edit','reset-edit','trim-before','trim-after','split-clip','sequence-create'])$(id).disabled=!clip||clip.duration<=0;$('undo-edit').disabled=!undoStack.length;$('redo-edit').disabled=!redoStack.length}
 
